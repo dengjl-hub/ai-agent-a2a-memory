@@ -18,6 +18,7 @@ sys.path.insert(0, os.path.join(os.path.dirname(__file__), "..", "src"))
 
 from ai_agent_a2a_memory.a2a import A2AServer
 from ai_agent_a2a_memory.a2a.agents import ResearcherAgent
+from ai_agent_a2a_memory.llm import DeepSeekClient
 from fastapi.testclient import TestClient
 
 
@@ -26,7 +27,10 @@ def main():
     print("A2A Streaming (SSE)")
     print("=" * 60)
 
-    agent = ResearcherAgent(base_url="http://localhost:8003")
+    agent = ResearcherAgent(
+        base_url="http://localhost:8003",
+        llm_client=DeepSeekClient.from_settings(),
+    )
     server = A2AServer(agent.get_agent_card(), agent.handle_task)
     client = TestClient(server.app)
 

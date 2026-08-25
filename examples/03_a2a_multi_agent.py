@@ -19,6 +19,7 @@ sys.path.insert(0, os.path.join(os.path.dirname(__file__), "..", "src"))
 
 from ai_agent_a2a_memory.a2a import A2AServer
 from ai_agent_a2a_memory.a2a.agents import ResearcherAgent, WriterAgent, ReviewerAgent
+from ai_agent_a2a_memory.llm import DeepSeekClient
 from fastapi.testclient import TestClient
 
 
@@ -58,10 +59,11 @@ def main():
     print("Researcher → Writer → Reviewer")
     print("=" * 60)
 
-    # Create three independent A2A agents
-    researcher = ResearcherAgent(base_url="http://localhost:8003")
-    writer = WriterAgent(base_url="http://localhost:8004")
-    reviewer = ReviewerAgent(base_url="http://localhost:8005")
+    # Create three independent A2A agents backed by the same DeepSeek client
+    llm_client = DeepSeekClient.from_settings()
+    researcher = ResearcherAgent(base_url="http://localhost:8003", llm_client=llm_client)
+    writer = WriterAgent(base_url="http://localhost:8004", llm_client=llm_client)
+    reviewer = ReviewerAgent(base_url="http://localhost:8005", llm_client=llm_client)
 
     client_r = create_agent_server(researcher, 8003)
     client_w = create_agent_server(writer, 8004)

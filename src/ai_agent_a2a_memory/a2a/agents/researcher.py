@@ -5,6 +5,9 @@ the A2A agent pattern with a mock knowledge base.
 """
 from __future__ import annotations
 
+from typing import Optional
+
+from ...llm import DeepSeekClient
 from ..models import AgentSkill, Task, TaskState, text_artifact, text_message
 from .base import BaseA2AAgent
 
@@ -22,13 +25,15 @@ KNOWLEDGE_BASE = {
 class ResearcherAgent(BaseA2AAgent):
     """Agent that researches a topic and returns structured findings."""
 
-    def __init__(self, base_url: str = "http://localhost:8003"):
+    def __init__(self, base_url: str = "http://localhost:8003",
+                 llm_client: Optional[DeepSeekClient] = None):
         super().__init__(
             name="Researcher Agent",
             description="Researches topics and returns structured findings with sources.",
             version="1.0.0",
             base_url=base_url,
         )
+        self.llm_client = llm_client
 
     def get_skills(self) -> list[AgentSkill]:
         return [
@@ -42,7 +47,22 @@ class ResearcherAgent(BaseA2AAgent):
         ]
 
     async def handle_task(self, task: Task) -> Task:
-        query = task.history[0].text.lower().strip()
+        query_text = task.history[0].text
+        query = query_text.lower().strip()
+
+        if self.llm_client:
+            report = await self.llm_client.complete([
+                {"role": "system", "content": "You are a research agent. Return a factual Markdown report with headings, key findings, and sources. Do not invent citations."},
+                {"role": "user", "content": query_text},
+            ])
+            reply = text_message(role="agent", text="Research complete. DeepSeek generated the research report.")
+            task.add_message(reply)
+            task.add_artifact(text_artifact(
+                name="research-report.md", text=report,
+                description="DeepSeek-generated research report",
+            ))
+            task.transition(TaskState.COMPLETED, message=reply)
+            return task
 
         # Simple keyword matching against mock KB
         findings = []

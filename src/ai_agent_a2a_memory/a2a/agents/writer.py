@@ -5,6 +5,9 @@ produces a structured written artifact.
 """
 from __future__ import annotations
 
+from typing import Optional
+
+from ...llm import DeepSeekClient
 from ..models import AgentSkill, Task, TaskState, text_artifact, text_message
 from .base import BaseA2AAgent
 
@@ -12,13 +15,15 @@ from .base import BaseA2AAgent
 class WriterAgent(BaseA2AAgent):
     """Agent that writes structured articles from research material."""
 
-    def __init__(self, base_url: str = "http://localhost:8004"):
+    def __init__(self, base_url: str = "http://localhost:8004",
+                 llm_client: Optional[DeepSeekClient] = None):
         super().__init__(
             name="Writer Agent",
             description="Writes structured articles and reports based on input material.",
             version="1.0.0",
             base_url=base_url,
         )
+        self.llm_client = llm_client
 
     def get_skills(self) -> list[AgentSkill]:
         return [
@@ -48,10 +53,16 @@ class WriterAgent(BaseA2AAgent):
         )
 
         if is_summary:
-            content = self._summarize(input_text)
+            content = await self.llm_client.complete([
+                {"role": "system", "content": "Summarize the supplied material in concise Markdown. Preserve important facts and conclusions."},
+                {"role": "user", "content": input_text},
+            ]) if self.llm_client else self._summarize(input_text)
             artifact_name = "summary.md"
         else:
-            content = self._write_article(input_text)
+            content = await self.llm_client.complete([
+                {"role": "system", "content": "You are a technical writer. Write a well-structured, accurate Markdown article based on the supplied topic and research material."},
+                {"role": "user", "content": input_text},
+            ]) if self.llm_client else self._write_article(input_text)
             artifact_name = "article.md"
 
         reply = text_message(

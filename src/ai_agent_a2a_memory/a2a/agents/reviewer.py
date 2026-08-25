@@ -4,6 +4,10 @@ Demonstrates quality assurance in a multi-agent pipeline.
 """
 from __future__ import annotations
 
+import json
+from typing import Optional
+
+from ...llm import DeepSeekClient
 from ..models import AgentSkill, DataPart, Task, TaskState, text_artifact, text_message
 from .base import BaseA2AAgent
 
@@ -11,13 +15,15 @@ from .base import BaseA2AAgent
 class ReviewerAgent(BaseA2AAgent):
     """Agent that reviews content quality and provides structured feedback."""
 
-    def __init__(self, base_url: str = "http://localhost:8005"):
+    def __init__(self, base_url: str = "http://localhost:8005",
+                 llm_client: Optional[DeepSeekClient] = None):
         super().__init__(
             name="Reviewer Agent",
             description="Reviews content quality, provides scoring and improvement suggestions.",
             version="1.0.0",
             base_url=base_url,
         )
+        self.llm_client = llm_client
 
     def get_skills(self) -> list[AgentSkill]:
         return [
@@ -33,7 +39,14 @@ class ReviewerAgent(BaseA2AAgent):
     async def handle_task(self, task: Task) -> Task:
         content = task.history[0].text
 
-        review = self._review(content)
+        if self.llm_client:
+            review_text = await self.llm_client.complete([
+                {"role": "system", "content": "Review the supplied content. Return only valid JSON with keys overall_score (integer), dimension_scores (object), metrics (object), issues (array of severity/message objects), suggestions (array of strings), and verdict (excellent/good/needs_improvement)."},
+                {"role": "user", "content": content},
+            ])
+            review = self._parse_review(review_text, content)
+        else:
+            review = self._review(content)
 
         reply = text_message(
             role="agent",
@@ -61,6 +74,23 @@ class ReviewerAgent(BaseA2AAgent):
 
         task.transition(TaskState.COMPLETED, message=reply)
         return task
+
+    def _parse_review(self, response: str, content: str) -> dict:
+        """Parse JSON, allowing a Markdown code fence around the result."""
+        cleaned = response.strip()
+        if cleaned.startswith("```"):
+            cleaned = cleaned.split("\n", 1)[1].rsplit("```", 1)[0].strip()
+        review = json.loads(cleaned)
+        required = {"overall_score", "dimension_scores", "metrics", "issues", "suggestions", "verdict"}
+        if not required.issubset(review):
+            raise ValueError("DeepSeek review response is missing required fields")
+        metrics = review["metrics"]
+        metrics.setdefault("char_count", len(content))
+        metrics.setdefault("word_count", len(content.split()))
+        metrics.setdefault("sentence_count", max(1, content.count(".") + content.count("!") + content.count("?")))
+        metrics.setdefault("avg_sentence_length", round(metrics["word_count"] / max(1, metrics["sentence_count"]), 1))
+        metrics.setdefault("has_structure", any(h in content for h in ["# ", "## ", "### "]))
+        return review
 
     def _review(self, content: str) -> dict:
         """Evaluate content across multiple dimensions."""

@@ -64,7 +64,7 @@ pip install fastapi uvicorn pydantic pydantic-settings httpx numpy python-dotenv
 
 # 4. 配置环境变量
 cp .env.example .env
-# 编辑 .env，本项目不需要 API Key 即可运行所有示例和测试
+# 编辑 .env；01、05、06、07 和测试可离线运行，02、03、04、08 会调用 DeepSeek API
 
 # 5. 运行测试（验证环境）
 PYTHONPATH=src pytest -v
@@ -157,7 +157,12 @@ ai-agent-a2a-memory/
 
 ## 快速开始（按顺序运行示例）
 
-所有示例**不需要 API Key**，使用内置的 mock 逻辑。
+示例分为两类：
+
+- **离线示例**：01（Agent Card）、05（事件溯源）、06（向量记忆）、07（记忆压缩）不需要 API Key。
+- **API 示例**：02（单 Agent）、03（多 Agent）、04（流式）、08（记忆+Agent）会真实调用 `.env` 中配置的 DeepSeek API，不再使用 mock 回复。
+
+运行 API 示例前，请在 `.env` 中填写 `LLM_API_KEY`。
 
 ```bash
 cd ai-agent-a2a-memory

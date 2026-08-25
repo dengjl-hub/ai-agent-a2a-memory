@@ -9,37 +9,25 @@ Demonstrates how to integrate the long-term memory system with an A2A agent:
 
 This is the complete memory-enabled agent loop.
 """
+import asyncio
 import sys
 import os
 
 sys.path.insert(0, os.path.join(os.path.dirname(__file__), "..", "src"))
 
 from ai_agent_a2a_memory.memory import MemoryManager, ContextEngine, ContextBudget
+from ai_agent_a2a_memory.llm import DeepSeekClient
 
 
-def mock_llm_response(query: str, context: str) -> str:
-    """Mock LLM response generator.
-
-    In production, this would call an actual LLM API with the context.
-    Here we generate a response that references the context.
-    """
-    has_memory = "Relevant Facts" in context or "Previous Summaries" in context
-    has_recent = "Recent Conversation" in context
-
-    response = f"Based on our conversation, here's my response to: '{query[:50]}'\n\n"
-
-    if has_memory:
-        response += "I've reviewed your past preferences and the relevant facts from our history. "
-    if has_recent:
-        response += "Considering our recent discussion, "
-
-    response += (
-        "I recommend focusing on practical implementation. "
-        "Start with a simple prototype, then iterate based on what you learn. "
-        "The key is to build something end-to-end that you can demonstrate. "
-        "Would you like me to elaborate on any specific aspect?"
-    )
-    return response
+async def llm_response(client: DeepSeekClient, query: str, context: str) -> str:
+    """Generate a response with the assembled long-term memory context."""
+    return await client.complete([
+        {
+            "role": "system",
+            "content": "You are a helpful AI career coach. Use the supplied memory context when relevant and give practical, actionable advice.",
+        },
+        {"role": "user", "content": context + "\n\nCurrent question: " + query},
+    ])
 
 
 def main():
@@ -72,6 +60,7 @@ def main():
     )
 
     engine = ContextEngine(mm, system_prompt=system_prompt, budget=budget)
+    llm_client = DeepSeekClient.from_settings()
     session_id = "session-integration-demo"
 
     print(f"\n⚙️  System initialized:")
@@ -114,8 +103,8 @@ def main():
             print(f"        Context: {info['message_count']} msgs, ~{info['total_tokens']} tokens")
             print(f"        Sections: {list(info['sections'].keys())}")
 
-            # Generate mock response
-            response = mock_llm_response(text, prompt["messages"][-1]["content"])
+            # Generate a response through the configured DeepSeek model
+            response = asyncio.run(llm_response(llm_client, text, engine.format_for_display(prompt)))
             mm.record_agent_message(session_id, response)
 
         else:
@@ -149,7 +138,7 @@ def main():
     print("=" * 60)
 
     final_query = "What should I work on next?"
-    prompt = engine.build_prompt(session_id, final_query, max_events=6, max_semantic=4)
+    prompt = engine.build_prompt(session_id, final_query)
 
     print(f"\n🔍 Query: '{final_query}'")
     print(f"\n📊 Prompt stats:")
