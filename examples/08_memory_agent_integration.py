@@ -27,7 +27,7 @@ async def llm_response(client: DeepSeekClient, query: str, context: str) -> str:
             "content": "You are a helpful AI career coach. Use the supplied memory context when relevant and give practical, actionable advice.",
         },
         {"role": "user", "content": context + "\n\nCurrent question: " + query},
-    ])
+    ], max_tokens=512)
 
 
 def main():

@@ -43,7 +43,7 @@ class ReviewerAgent(BaseA2AAgent):
             review_text = await self.llm_client.complete([
                 {"role": "system", "content": "Review the supplied content. Return only valid JSON with keys overall_score (integer), dimension_scores (object), metrics (object), issues (array of severity/message objects), suggestions (array of strings), and verdict (excellent/good/needs_improvement)."},
                 {"role": "user", "content": content},
-            ])
+            ], max_tokens=400)
             review = self._parse_review(review_text, content)
         else:
             review = self._review(content)

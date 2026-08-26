@@ -56,13 +56,13 @@ class WriterAgent(BaseA2AAgent):
             content = await self.llm_client.complete([
                 {"role": "system", "content": "Summarize the supplied material in concise Markdown. Preserve important facts and conclusions."},
                 {"role": "user", "content": input_text},
-            ]) if self.llm_client else self._summarize(input_text)
+            ], max_tokens=400) if self.llm_client else self._summarize(input_text)
             artifact_name = "summary.md"
         else:
             content = await self.llm_client.complete([
                 {"role": "system", "content": "You are a technical writer. Write a well-structured, accurate Markdown article based on the supplied topic and research material."},
                 {"role": "user", "content": input_text},
-            ]) if self.llm_client else self._write_article(input_text)
+            ], max_tokens=800) if self.llm_client else self._write_article(input_text)
             artifact_name = "article.md"
 
         reply = text_message(

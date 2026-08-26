@@ -54,7 +54,7 @@ class ResearcherAgent(BaseA2AAgent):
             report = await self.llm_client.complete([
                 {"role": "system", "content": "You are a research agent. Return a factual Markdown report with headings, key findings, and sources. Do not invent citations."},
                 {"role": "user", "content": query_text},
-            ])
+            ], max_tokens=600)
             reply = text_message(role="agent", text="Research complete. DeepSeek generated the research report.")
             task.add_message(reply)
             task.add_artifact(text_artifact(
